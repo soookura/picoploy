@@ -1,0 +1,34 @@
+# ローカル開発用のミドルウェア。本番では使わない。
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: picoploy
+      POSTGRES_PASSWORD: picoploy
+      POSTGRES_DB: picoploy
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U picoploy -d picoploy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3 互換ストレージ（ADR-0005）
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    ports:
+      - "8333:8333" # S3 API
+      - "12535:12535" # 管理画面
+    environment:
+      AWS_ACCESS_KEY_ID: picoploy
+      AWS_SECRET_ACCESS_KEY: picoploy-secret
+      S3_BUCKET: picoploy-sites
+    volumes:
+      - storage-data:/data
+
+volumes:
+  postgres-data:
+  storage-data:
