@@ -1,0 +1,100 @@
+# ローカル開発用のミドルウェア。本番では使わない。
+#
+# 【学習用メモ】このファイルのコメントは、Docker を学ぶために多めに書いている。
+#
+# 使い方:
+#   docker compose up -d     起動する（-d は裏で動かす）
+#   docker compose ps        状態を見る
+#   docker compose down      止めてコンテナを削除する（データは volumes に残る）
+#   docker compose down -v   データも削除する（DB をまっさらにしたいとき）
+#
+# 用語:
+#   イメージ  = ソフトを動かすための「ひな形」。Docker Hub からダウンロードする（クラスのようなもの）
+#   コンテナ  = イメージから作った、実際に動いているもの（インスタンスのようなもの）
+#   コンテナはネットワーク的に「別のパソコン」のように隔離されている。
+services:
+  postgres:
+    # Docker Hub の公式イメージ（作者名が付かないものは Docker 社が管理する公式イメージ）
+    # 「:18」はタグ（バージョン）。latest にせず固定して、勝手に変わらないようにする
+    image: postgres:18
+
+    # ports: "PC側のポート:コンテナ側のポート"
+    # PC の 5432 番に来たアクセスを、コンテナの 5432 番に転送する。
+    # これで、localhost:5432 でコンテナの Postgres につながる。
+    # PC 側の 5432 番がすでに使われていたら、"5433:5432" のように左側だけ変えればよい。
+    ports:
+      - "5432:5432"
+
+    # environment: コンテナに渡す環境変数。
+    # どんな名前を読むかはイメージの作者が決めている（Postgres 公式イメージのドキュメントに載っている）。
+    #
+    # これは「DB を作る側」の設定。初回起動時に、イメージの起動スクリプトがこれを読んで
+    #   - ユーザー picoploy をパスワード picoploy で作る
+    #   - データベース picoploy を作る
+    # という初期設定をする。結果は volumes に保存される。
+    #
+    # 注意:
+    #   - 使われるのは初回（volumes が空のとき）だけ。後から書き換えても反映されない。
+    #     変えたいときは docker compose down -v で作り直す。
+    #   - ローカル専用の値なので、ファイルに直接書いてよい。本番の DB は RDS などのサービスが作る。
+    #
+    # 「DB に接続する側」（API）は、別の環境変数 DATABASE_URL を使う。
+    #   DATABASE_URL=postgres://picoploy:picoploy@localhost:5432/picoploy
+    #                         ユーザー:パスワード@ホスト:ポート/DB名
+    # DATABASE_URL は本番にもあり、値（接続先）だけが変わる。
+    #
+    # Postgres の中の構造:
+    #   サーバー（このコンテナ）
+    #   ├─ ユーザー: picoploy        ← POSTGRES_USER / POSTGRES_PASSWORD
+    #   └─ データベース: picoploy    ← POSTGRES_DB
+    #      └─ スキーマ: public       ← 最初からある
+    #         └─ テーブル: sites など ← Drizzle で作る
+    environment:
+      POSTGRES_USER: picoploy
+      POSTGRES_PASSWORD: picoploy
+      POSTGRES_DB: picoploy
+
+    # volumes: "ボリューム名:コンテナの中のパス"
+    # コンテナは削除すると中身も消える。データをコンテナの外（Docker が管理する場所）に置いておくことで、
+    # down してもデータが残る。ボリューム名は、ファイル末尾の volumes で宣言している。
+    # Postgres 18 からは /var/lib/postgresql をマウントする（17 以前は /var/lib/postgresql/data）。
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+    # healthcheck: コンテナが「使える状態か」を定期的に確認する。
+    # pg_isready は Postgres が接続を受け付けられるかを調べるコマンド。
+    # 成功すると docker compose ps に (healthy) と表示される。
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U picoploy -d picoploy"]
+      interval: 5s # 5秒ごとに確認する
+      timeout: 3s # 3秒で応答がなければ失敗とみなす
+      retries: 10 # 10回続けて失敗したら unhealthy にする
+
+  # S3 互換ストレージ（ADR-0005）。本番では AWS の S3 を使う。
+  # S3 と同じ API なので、API のコードは接続先を変えるだけで本番でも動く。
+  storage:
+    # SeaweedFS の作者のアカウント（chrislusf）が公開しているイメージ。
+    # 公式イメージではないので、公式 README で案内されていることを確認して使っている。
+    image: chrislusf/seaweedfs:4.56
+
+    # SeaweedFS は内部でたくさんのポートを使うが、PC から使うのはこの2つだけなので、これだけ転送する。
+    # 転送していないポートは、docker compose ps で矢印なし（例: 8080/tcp）と表示される。
+    ports:
+      - "8333:8333" # S3 API（API のコードはここにつなぐ）
+      - "12535:12535" # 管理画面（ブラウザで http://localhost:12535）
+
+    # SeaweedFS が読む環境変数（SeaweedFS のドキュメントに載っている）。
+    # S3 にアクセスするときの鍵と、起動時に作っておくバケット（ファイルを入れる箱）の名前。
+    # ローカル専用の値。本番の鍵は Secrets Manager などで管理する。
+    environment:
+      AWS_ACCESS_KEY_ID: picoploy
+      AWS_SECRET_ACCESS_KEY: picoploy-secret
+      S3_BUCKET: picoploy-sites
+
+    volumes:
+      - storage-data:/data
+
+# ボリュームの宣言。中身は Docker が管理する場所に保存される（docker volume ls で一覧を見られる）。
+volumes:
+  postgres-data:
+  storage-data:

@@ -53,7 +53,7 @@
 | DB | PostgreSQL | |
 | ORM | Drizzle | [ADR-0004](adr/0004-orm-drizzle.md) |
 | 構成 | モノレポ（pnpm workspaces） | API とフロントで型を共有する（Hono RPC） |
-| ローカル開発 | docker compose（PostgreSQL、Redis、MinIO） | |
+| ローカル開発 | docker compose（PostgreSQL、SeaweedFS。Redis はフェーズ3で追加） | [ADR-0005](adr/0005-local-s3-seaweedfs.md) |
 
 ## フェーズ
 
@@ -67,7 +67,7 @@
 
 - モノレポの雛形、docker compose
 - 合言葉による認証（サーバー側検証 + セッション）
-- フォルダのドラッグ＆ドロップと、署名付き URL によるアップロード（MinIO）
+- フォルダのドラッグ＆ドロップと、署名付き URL によるアップロード（SeaweedFS）
 - サイトの作成と URL 発行、サブドメインでの振り分け（`<slug>.localhost`）
 - 有効期限切れサイトの自動削除
 - 容量・ファイル数の制限
@@ -123,7 +123,7 @@
 ## 予算の方針
 
 - インフラの設計・構築と、実際のデプロイは必ず経験する
-- 無料でできること（Docker、PostgreSQL、Redis、MinIO、k3d、Terraform の plan など）はローカルで済ませる
+- 無料でできること（Docker、PostgreSQL、Redis、SeaweedFS、k3d、Terraform の plan など）はローカルで済ませる
 - AWS は必要なときに立てて、終わったら壊す
 - AWS Budgets で請求アラートを最初に設定する
 - 具体的な金額と常時稼働構成は別途検討する
