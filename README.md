@@ -32,7 +32,7 @@ It starts as a simple static site host and grows step by step into a mini PaaS (
 - **API:** Hono on Node.js
 - **Database:** PostgreSQL + Drizzle ORM
 - **Monorepo:** TypeScript, pnpm workspaces
-- **Local dev:** Docker Compose (PostgreSQL, Redis, MinIO)
+- **Local dev:** Docker Compose (PostgreSQL, SeaweedFS; Redis added in Phase 3)
 
 ## Docs
 
